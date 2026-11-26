@@ -1,0 +1,22 @@
+# Local planning / agent context (not part of the repo)
+CLAUDE.md
+project-brief.md
+*phases*.md
+
+# Environment files (keep .env.example files tracked)
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+dist/
+
+# Go build output
+backend/bin/
+backend/server
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
