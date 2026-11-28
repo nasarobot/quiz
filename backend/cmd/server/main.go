@@ -6,7 +6,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 
 	"quiz/internal/config"
 	"quiz/internal/db"
+	"quiz/internal/httpx"
 )
 
 const (
@@ -90,6 +90,5 @@ func run() error {
 
 // handleHealth reports that the server is up (see docs/rest-api.md).
 func handleHealth(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
