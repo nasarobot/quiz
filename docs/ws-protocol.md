@@ -44,7 +44,7 @@ entry for this room code exists?
 | Server ping interval | 10 s |
 | Pong timeout (connection considered dead) | 20 s |
 | Write deadline per message | 10 s |
-| Max incoming message size | 4 KB |
+| Max incoming message size | 4 KB (a larger message closes the connection with close code 1009) |
 
 A closed tab or a reload closes the socket immediately and is detected at once; ping/pong only
 matters for silent drops (network loss, sleeping device).
@@ -206,7 +206,7 @@ Player:
   "total": 10,
   "host_connected": true,
   "question": { "position": 2, "text": "…", "options": ["…"], "remaining_ms": 12400 },
-  "answered_index": null,
+  "answered_index": 1,
   "correct_index": 1,
   "counts": [3, 5, 0, 1],
   "result": { },
@@ -219,7 +219,7 @@ Player:
 | `players` | always (full list, the only time it is sent whole) | — |
 | `question` | `preview`, `open`, `reveal` (with `correct_index`) | `open`, `reveal`; in `preview` only `position` |
 | `question.remaining_ms` | `open` — computed by the server (time limit − elapsed) | `open` — same |
-| `answered_index` | — | `open` (`null` if not answered yet) |
+| `answered_index` | — | `open`, once answered (omitted until then) |
 | `counts` | `open` (live), `reveal` | `reveal` |
 | `correct_index` | inside `question` | `reveal` |
 | `result` | — | `reveal` (same shape as `question:result`) |
@@ -231,7 +231,7 @@ Player:
 ## Error codes
 | Code | Meaning | Connection |
 |---|---|---|
-| `bad_message` | Not valid JSON, unknown `type`, bad `data`, or too large | Kept (closed if it was the first message) |
+| `bad_message` | Not valid JSON, not a text frame, unknown `type`, or bad `data` | Kept (closed if it was the first message) |
 | `identity_timeout` | No identity message within 5 s | Closed |
 | `unauthorized` | Invalid / expired JWT, or not the session's owner | Closed |
 | `session_not_found` | Unknown room code / session ID, or `private_id` not in this session | Closed |
