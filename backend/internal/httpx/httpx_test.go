@@ -61,6 +61,40 @@ func TestWriteValidation(t *testing.T) {
 	}
 }
 
+func TestPathID(t *testing.T) {
+	tests := []struct {
+		id     string
+		wantOK bool
+	}{
+		{"6f1c2b9e-1d4a-4c3e-9a57-2f0e8b7d4c11", true},
+		{"6F1C2B9E-1D4A-4C3E-9A57-2F0E8B7D4C11", true},
+		{"123", false},
+		{"6f1c2b9e1d4a4c3e9a572f0e8b7d4c11", false},     // no hyphens
+		{"6f1c2b9e-1d4a-4c3e-9a57-2f0e8b7d4c1g", false}, // non-hex
+		{"6f1c2b9e-1d4a-4c3e-9a57_2f0e8b7d4c11", false}, // wrong separator
+	}
+	for _, tt := range tests {
+		mux := http.NewServeMux()
+		var gotID string
+		var gotOK bool
+		mux.HandleFunc("GET /things/{id}", func(w http.ResponseWriter, r *http.Request) {
+			gotID, gotOK = PathID(w, r, "id")
+		})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/things/"+tt.id, nil))
+
+		if gotOK != tt.wantOK {
+			t.Errorf("PathID(%q) ok = %v, want %v", tt.id, gotOK, tt.wantOK)
+		}
+		if gotOK && gotID != tt.id {
+			t.Errorf("PathID(%q) = %q", tt.id, gotID)
+		}
+		if !gotOK && rec.Code != http.StatusNotFound {
+			t.Errorf("PathID(%q) status = %d, want 404", tt.id, rec.Code)
+		}
+	}
+}
+
 func TestDecodeJSON(t *testing.T) {
 	type target struct {
 		Title string `json:"title"`

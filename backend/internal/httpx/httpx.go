@@ -71,6 +71,43 @@ func WriteInternal(w http.ResponseWriter, r *http.Request, err error) {
 	WriteError(w, http.StatusInternalServerError, CodeInternal, "Internal server error")
 }
 
+// PathID returns the path parameter name (e.g. "id" for the pattern "/api/quizzes/{id}") if it
+// is a well-formed UUID. Otherwise it writes 404 not_found and returns false.
+//
+// Checking here matters because Postgres rejects a malformed uuid with an error (which would
+// become a 500); to the client, an ID that can't exist is simply not found.
+func PathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
+	id := r.PathValue(name)
+	if !isUUID(id) {
+		WriteError(w, http.StatusNotFound, CodeNotFound, "Not found")
+		return "", false
+	}
+	return id, true
+}
+
+// isUUID reports whether s has the canonical UUID form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+// (hex digits, either case).
+func isUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+			if !isHex {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // DecodeJSON reads the request body (at most 1 MB) as JSON into dst.
 //
 // On failure it writes a 400 bad_request response itself and returns false, so a handler can do:
