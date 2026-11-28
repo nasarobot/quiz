@@ -159,7 +159,6 @@ create table participants (
   session_id   uuid not null references sessions(id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 30),
   score        int  not null default 0,
-  is_connected boolean not null default true,
   joined_at    timestamptz not null default now()
 );
 create index participants_session_id_idx on participants (session_id);
@@ -168,6 +167,8 @@ alter table participants enable row level security;
 - `public_id` is the primary key, so every other table references participants by the public
   identifier and `private_id` never appears outside this table.
 - Display names are **not** unique; players with the same name are distinguished by `public_id`.
+- Connection status is not stored. Whether a player (or the host) is connected is live state,
+  kept only in the hub's memory.
 - Reconnect lookup: `where private_id = $1 and session_id = $2` (uses the unique index).
 
 ## `answers`

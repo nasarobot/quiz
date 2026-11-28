@@ -25,7 +25,7 @@ summary:
 ## Player disconnects
 1. readPump notices the closed socket and sends `unregister` to the hub. A closed tab or reload
    is noticed immediately; a silent network drop within the 20 s pong timeout.
-2. Hub marks the participant disconnected (`is_connected = false`) and sends the host
+2. Hub marks the participant disconnected (in memory only) and sends the host
    `player:left`. Score and answers are kept. The connection's readPump and writePump exit.
 3. The session continues for everyone else. A question the player didn't answer in time simply
    scores 0 for them.

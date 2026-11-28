@@ -40,23 +40,23 @@ by the hub. The REST layer never modifies a live session.
 
 | Goroutine | Count | Job |
 |---|---|---|
-| net/http handler | per request | REST requests; for WebSockets, upgrades the connection, reads the first (identity) message, finds the hub, starts the pumps |
-| Registry | 1 | Get-or-create and remove hubs. Map operations only — the handler loads the session from Postgres *before* asking, so the registry never blocks on the database |
-| Hub | 1 per live session | Single `for { select { ... } }` loop handling one event at a time |
-| readPump | 1 per connection | Reads messages, stamps answers with server time on receipt, forwards to the hub |
+| net/http handler | per request | REST requests. For `/ws` it is the **connection goroutine**: upgrades the connection, reads the first (identity) message, does that identity's database work (verify host ownership, look up the room code, insert a joining player's participant row), finds the hub, starts writePump, registers with the hub, then **becomes the readPump** |
+| Registry | 1 | Get, create and remove hubs. Map operations only: the connection goroutine loads the session and its questions from Postgres *before* asking to create, so the registry never blocks on the database |
+| Hub | 1 per live session | Single `for { select { ... } }` loop handling one event at a time. Rejoin is checked against an in-memory `private_id → participant` map, with no database lookup |
+| readPump | 1 per connection (the connection goroutine, after registering) | Reads messages, stamps answers with server time on receipt, forwards to the hub |
 | writePump | 1 per connection | Drains the connection's send channel to the socket; sends keep-alive pings |
 | DB writer | 1 | Collects answers from all hubs; flushes on size or ticker; retries with backoff |
 
 ## Channels
 | Channel | Direction | Buffered | Notes |
 |---|---|---|---|
-| `registry.requests` | handler → registry | no | Each request carries its own reply channel (request/response over channels) |
-| `hub.register` | handler → hub | no | A connection whose identity has been checked |
+| `registry.requests` | handler → registry | no | `get`, `create` (with the loaded session data) or `remove`. Each request carries its own reply channel (request/response over channels) |
+| `hub.register` | handler → hub | no | A connection whose identity has been checked. The hub replies only through that client's `send` channel (`session:joined`, snapshot, or `error` then close), never on a separate reply channel |
 | `hub.unregister` | readPump → hub | no | Sent when the socket closes |
 | `hub.inbound` | readPump → hub | small | Answers and host commands, already tagged with the sender's participant / host identity |
-| `client.send` | hub → writePump | yes | If full, the hub drops that client instead of blocking the whole session |
+| `client.send` | hub → writePump | yes | If full, the hub drops that client instead of blocking the whole session. Closed by whoever owns the client: the hub once it has accepted it, otherwise the connection goroutine. Closing it tells writePump to send a close frame and exit |
 | `dbwriter.answers` | hub → DB writer | yes, generous | Scored answers |
-| `time.Timer.C` / `time.Ticker.C` | runtime → hub / DB writer | built in | Question timer, host timeout, 250 ms answer-counts ticker, DB flush ticker |
+| `time.Timer.C` / `time.Ticker.C` | runtime → hub / DB writer | built in | Question timer, host timeout, 250 ms answer-counts ticker (running only while a question is open), DB flush ticker |
 | `done` (or `context.Context`) | closer → everyone | — | **Closed** to signal shutdown |
 
 ## Hub in-memory caches

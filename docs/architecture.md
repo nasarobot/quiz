@@ -64,9 +64,14 @@ Within a feature: `handler.go` (parse request → call service → write respons
 1. **Create (REST).** Host creates a session from a quiz: one transaction inserts the
    `sessions` row (`waiting`, new room code) and copies the questions into
    `session_questions`. No hub exists yet.
-2. **First WebSocket connection.** The handler loads the session from Postgres (by session ID for
-   the host, by room code for players), then asks the registry to get or create the hub for it.
-   The hub is created on first use and loads participants and questions into memory.
+2. **First WebSocket connection.** The connection goroutine loads the session from Postgres (by
+   session ID for the host, by room code for players) and asks the registry for its hub. If there
+   is none, it loads the session's questions (still outside the registry) and asks the registry
+   to create the hub with them. If two connections race to create it, the registry keeps the
+   first hub and returns it to both.
+   - **Server restart:** a live session lives only in its hub, so it does not survive a restart.
+     If a hub would be created for a session that is already `active`, the connection goroutine
+     marks the session `ended` instead and replies `session_ended`.
 3. **Live.** All session state changes go through the hub (see `concurrency.md`).
 4. **End.** The hub writes `ended`, broadcasts the final leaderboard, closes connections, tells
    the registry to remove it, and exits.
@@ -80,10 +85,9 @@ the host is away, until the host returns or the 10-minute host timeout ends the 
 | Users | REST service | Signup | Plain CRUD |
 | Quiz + all its questions | REST service | Each save (one transaction: update quiz, delete old questions, insert new) | Whole-quiz save |
 | Session + question copies | REST service | Session creation | One transaction |
-| Participant row | Hub | On join, **before** replying with `private_id` | The player needs a durable identity before reconnect can work |
-| Session / question status, timestamps | Hub | Start, publish, invalidate, complete, end | A few writes per question; blocking the hub for milliseconds is fine |
+| Participant row | The joining player's connection goroutine | On `player:join`, **before** registering with the hub | Answers reference it, and players who never answer still appear in results. Doing it outside the hub means joins never stall a live session |
+| Session / question status, timestamps | Hub | Start, publish, invalidate, complete, end | A few writes per question; blocking the hub for a few hundred ms is acceptable because answers are timestamped by readPump on receipt, not by the hub |
 | Participant scores | Hub | End of each question (one statement for all) | See `schema.md` → Score handling |
-| `is_connected` | Hub | Connect / disconnect | Rare |
 | Answers | DB writer | Batched | High volume; see below |
 | Post-session invalidation + score recalculation | REST service | On request | One transaction |
 

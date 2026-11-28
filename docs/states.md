@@ -61,8 +61,8 @@ counting down and moves to `reveal` normally.
 ## Participant rules
 - **Joining** is allowed while the session is `waiting` or `active`. A late joiner starts at 0
   points and receives the same state snapshot as a reconnecting player.
-- **Connection status** (`participants.is_connected`) is updated by the hub on connect and
-  disconnect.
+- **Connection status** is tracked only in the hub's memory, updated on connect and disconnect.
+  It is not stored in the database.
 - Display names need not be unique.
 
 ## Answer rules
