@@ -17,6 +17,7 @@ import (
 	"quiz/internal/auth"
 	"quiz/internal/config"
 	"quiz/internal/db"
+	"quiz/internal/dbwriter"
 	"quiz/internal/httpx"
 	"quiz/internal/quiz"
 	"quiz/internal/session"
@@ -54,6 +55,13 @@ func run() error {
 	}
 	defer pool.Close()
 	log.Println("database pool ready")
+
+	// The answer writer gets its own context, not ctx: on Ctrl+C it must keep running until the
+	// HTTP server (and later the hubs) have stopped submitting, then do its final flush.
+	writerCtx, stopWriter := context.WithCancel(context.Background())
+	defer stopWriter()
+	answerWriter := dbwriter.New(pool)
+	go answerWriter.Run(writerCtx)
 
 	tokens := auth.NewTokens(cfg.JWTSecret)
 	authService, err := auth.NewService(pool, tokens)
@@ -110,11 +118,18 @@ func run() error {
 		log.Println("shutting down")
 	}
 
-	// Stop accepting new requests and wait for in-flight ones to finish. The deferred
-	// pool.Close() then runs after this returns, once no handler is using the database.
+	// Stop accepting new requests and wait for in-flight ones to finish.
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancelShutdown()
-	return srv.Shutdown(shutdownCtx)
+	shutdownErr := srv.Shutdown(shutdownCtx)
+
+	// Then let the answer writer flush what it holds. The deferred pool.Close() runs after this
+	// returns, once nothing is using the database.
+	stopWriter()
+	<-answerWriter.Done()
+	log.Println("answer writer flushed")
+
+	return shutdownErr
 }
 
 // handleHealth reports that the server is up (see docs/rest-api.md).
