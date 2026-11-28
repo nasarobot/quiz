@@ -154,7 +154,8 @@ Validation (all strings trimmed first)
 | `questions[i].correct_index` | `0 <= correct_index < len(options)` |
 | `questions[i].time_limit_seconds` | 5–120; defaults to 20 if omitted |
 
-Field error keys use the form `questions[2].options`.
+Field error keys use the form `questions[2].options`; a problem with one option's text uses
+`questions[2].options[1]`.
 
 ### `GET /api/quizzes`
 The host's quizzes, most recently updated first.
