@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import RequireAuth from './auth/RequireAuth'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
+import QuizEditorPage from './pages/QuizEditorPage'
 import QuizListPage from './pages/QuizListPage'
 import SignupPage from './pages/SignupPage'
 
@@ -19,6 +20,8 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/quizzes" element={<QuizListPage />} />
+          <Route path="/quizzes/new" element={<QuizEditorPage />} />
+          <Route path="/quizzes/:id/edit" element={<QuizEditorPage />} />
         </Route>
       </Route>
 
