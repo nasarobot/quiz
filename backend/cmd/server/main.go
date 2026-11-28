@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"quiz/internal/auth"
 	"quiz/internal/config"
 	"quiz/internal/db"
 	"quiz/internal/httpx"
@@ -52,8 +53,20 @@ func run() error {
 	defer pool.Close()
 	log.Println("database pool ready")
 
+	tokens := auth.NewTokens(cfg.JWTSecret)
+	authService, err := auth.NewService(pool, tokens)
+	if err != nil {
+		return err
+	}
+	authHandler := auth.NewHandler(authService)
+
+	// Routes (docs/rest-api.md → Endpoint summary). Patterns are "METHOD /path"; ServeMux
+	// answers 405 for a known path with the wrong method and 404 for an unknown path.
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
+	mux.HandleFunc("POST /api/auth/signup", authHandler.Signup)
+	mux.HandleFunc("POST /api/auth/login", authHandler.Login)
+	mux.HandleFunc("GET /api/auth/me", auth.Require(tokens, authHandler.Me))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
