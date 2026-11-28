@@ -172,7 +172,8 @@ The host's quizzes, most recently updated first.
   }
 ]
 ```
-`session_count = 0` / `last_played_at = null` means the quiz has not been played yet.
+`session_count = 0` / `last_played_at = null` means the quiz has not been played yet. Both count
+only sessions that were started; a session created but never started doesn't count.
 
 ### `POST /api/quizzes`
 Body: quiz input. `201`: quiz object.
