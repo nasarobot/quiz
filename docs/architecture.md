@@ -1,0 +1,99 @@
+# Architecture
+
+## Components
+```
+ Browser (React)                         Go server                              Supabase
+┌──────────────────┐   REST (JSON)   ┌──────────────────────────────┐
+│ Host dashboard   │ ──────────────► │ net/http handlers            │
+│ (quiz CRUD)      │                 │  auth · quiz ·               │ ─────┐
+└──────────────────┘                 │  session (create / history)  │      │
+┌──────────────────┐   WebSocket     ├──────────────────────────────┤      ▼
+│ Host live view   │ ◄─────────────► │ Registry ─► Hub per session  │ ─► PostgreSQL
+│ Player screens   │                 │             │                │      ▲
+└──────────────────┘                 │             ▼                │      │
+                                     │        DB-writer goroutine   │ ─────┘
+                                     └──────────────────────────────┘
+```
+
+## Two layers, two jobs
+| | REST | WebSocket |
+|---|---|---|
+| Used for | Auth, quiz CRUD (whole quiz saved at once), creating a session, session history, post-session invalidation | Everything that happens live in a session, including moving between questions |
+| Talks to | Postgres directly, via the feature's service | The session's hub |
+| Auth | Host JWT in `Authorization: Bearer` header | Host JWT or player `private_id` in the first message (see `identity.md`) |
+| Spec | `rest-api.md` | `ws-protocol.md` |
+
+REST handlers never touch a hub's in-memory state, and WebSocket handlers never do CRUD.
+
+## Routing and same origin
+- Routing uses the Go standard library `http.ServeMux` (method + path patterns). No router
+  dependency.
+- The browser only ever talks to one origin. Vite's dev proxy (development) or the frontend web
+  server (production) forwards `/api` and `/ws` to the backend, so the backend has no CORS
+  handling and gorilla/websocket's default same-origin check passes.
+
+## Backend packages (feature-sliced)
+| Package | Responsibility |
+|---|---|
+| `internal/auth` | Signup, login, JWT issue/verify, REST middleware |
+| `internal/quiz` | Quiz CRUD; saving a quiz replaces all its questions in one transaction |
+| `internal/question` | Question model and validation rules, used by `internal/quiz` (no endpoints of its own) |
+| `internal/session` | REST: create session, list/get history, post-session invalidate. Live: registry, hub, client pumps |
+| `internal/dbwriter` | The single answer-writing goroutine |
+| `internal/db` | Postgres connection pool |
+
+Within a feature: `handler.go` (parse request → call service → write response), `service.go`
+(logic and SQL), `model.go` (structs).
+
+## Lifecycle of a live session
+1. **Create (REST).** Host creates a session from a quiz: one transaction inserts the
+   `sessions` row (`waiting`, new room code) and copies the questions into
+   `session_questions`. No hub exists yet.
+2. **First WebSocket connection.** The handler loads the session from Postgres (by session ID for
+   the host, by room code for players), then asks the registry to get or create the hub for it.
+   The hub is created on first use and loads participants and questions into memory.
+3. **Live.** All session state changes go through the hub (see `concurrency.md`).
+4. **End.** The hub writes `ended`, broadcasts the final leaderboard, closes connections, tells
+   the registry to remove it, and exits.
+
+The hub's lifetime is tied to the session, not to the host's connection: it keeps running while
+the host is away, until the host returns or the 10-minute host timeout ends the session.
+
+## Database write paths
+| What | Who writes | When | Why this path |
+|---|---|---|---|
+| Users | REST service | Signup | Plain CRUD |
+| Quiz + all its questions | REST service | Each save (one transaction: update quiz, delete old questions, insert new) | Whole-quiz save |
+| Session + question copies | REST service | Session creation | One transaction |
+| Participant row | Hub | On join, **before** replying with `private_id` | The player needs a durable identity before reconnect can work |
+| Session / question status, timestamps | Hub | Start, publish, invalidate, complete, end | A few writes per question; blocking the hub for milliseconds is fine |
+| Participant scores | Hub | End of each question (one statement for all) | See `schema.md` → Score handling |
+| `is_connected` | Hub | Connect / disconnect | Rare |
+| Answers | DB writer | Batched | High volume; see below |
+| Post-session invalidation + score recalculation | REST service | On request | One transaction |
+
+All writes use retry with backoff on transient errors.
+
+## Answer write path
+```
+readPump ──(answer + server timestamp)──► hub ──(validated, scored answer)──► dbwriter.answers ──► batch INSERT
+```
+- The hub validates, scores and updates in-memory totals immediately, so players and host see
+  results without waiting for the database.
+- The DB writer collects answers from **all** sessions and flushes when the batch reaches
+  100 answers or every 500 ms, whichever comes first (constants in code).
+- Inserts use `ON CONFLICT DO NOTHING`, so retrying a batch is safe.
+- A batch that still fails after the retry limit is logged and dropped. Scores stay correct
+  because `participants.score` is written separately by the hub.
+
+## Retry with backoff
+Transient failures (network blips, connection resets) are retried: 5 attempts, starting at
+100 ms and doubling each time, capped at 2 s. Non-transient errors (constraint violations,
+bad SQL) are not retried. Values are constants in code.
+
+## Host absence
+- The hub tracks whether a host connection is attached.
+- On host disconnect it broadcasts `host disconnected` and starts a 10-minute timer; on host
+  reconnect it stops the timer and broadcasts `host connected`.
+- If the timer fires, the hub ends the session.
+- See `flows/disconnect-reconnect.md`.
