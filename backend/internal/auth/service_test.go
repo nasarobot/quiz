@@ -58,10 +58,3 @@ func TestValidateLogin(t *testing.T) {
 		t.Errorf("want email and password required, got %v", v)
 	}
 }
-
-func TestValidationErrorMessageIsSorted(t *testing.T) {
-	v := ValidationError{"password": "required", "email": "required"}
-	if got := v.Error(); got != "invalid input: email: required, password: required" {
-		t.Errorf("Error() = %q", got)
-	}
-}

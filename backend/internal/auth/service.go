@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"quiz/internal/db"
+	"quiz/internal/validate"
 )
 
 const maxEmailChars = 254
@@ -46,7 +47,7 @@ func NewService(pool *pgxpool.Pool, tokens *Tokens) (*Service, error) {
 
 // Signup creates a user and returns it with a fresh token.
 //
-// Errors: ValidationError, ErrEmailTaken, or an unexpected (internal) error.
+// Errors: validate.Errors, ErrEmailTaken, or an unexpected (internal) error.
 func (s *Service) Signup(ctx context.Context, email, password string) (User, string, error) {
 	email = normalizeEmail(email)
 	if v := validateSignup(email, password); len(v) > 0 {
@@ -80,7 +81,7 @@ func (s *Service) Signup(ctx context.Context, email, password string) (User, str
 
 // Login checks the email and password and returns the user with a fresh token.
 //
-// Errors: ValidationError, ErrInvalidCredentials (same error for an unknown email and a wrong
+// Errors: validate.Errors, ErrInvalidCredentials (same error for an unknown email and a wrong
 // password), or an unexpected (internal) error.
 func (s *Service) Login(ctx context.Context, email, password string) (User, string, error) {
 	email = normalizeEmail(email)
@@ -147,8 +148,8 @@ func normalizeEmail(email string) string {
 
 // validateSignup checks an already-normalized email and the password. An empty result means
 // valid. Lengths: email in characters, password in bytes (bcrypt's limit is in bytes).
-func validateSignup(email, password string) ValidationError {
-	v := ValidationError{}
+func validateSignup(email, password string) validate.Errors {
+	v := validate.Errors{}
 	switch {
 	case email == "":
 		v["email"] = "required"
@@ -168,8 +169,8 @@ func validateSignup(email, password string) ValidationError {
 
 // validateLogin only checks that both fields are present. Length rules are not applied: a
 // password that could never have been registered simply fails as invalid credentials.
-func validateLogin(email, password string) ValidationError {
-	v := ValidationError{}
+func validateLogin(email, password string) validate.Errors {
+	v := validate.Errors{}
 	if email == "" {
 		v["email"] = "required"
 	}

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"quiz/internal/httpx"
+	"quiz/internal/validate"
 )
 
 // Handler serves the /api/auth endpoints (docs/rest-api.md → Auth). Each method only parses the
@@ -81,9 +82,9 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 
 // writeAuthError maps service errors to responses. Anything not recognised is a 500.
 func writeAuthError(w http.ResponseWriter, r *http.Request, err error) {
-	// errors.As checks whether err (or anything it wraps) is a ValidationError, and if so
+	// errors.As checks whether err (or anything it wraps) is a validate.Errors, and if so
 	// copies it into v.
-	var v ValidationError
+	var v validate.Errors
 	switch {
 	case errors.As(err, &v):
 		httpx.WriteValidation(w, v)
