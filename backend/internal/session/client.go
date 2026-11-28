@@ -23,15 +23,14 @@ const (
 //   - conn: read only by readPump, written only by writePump. gorilla/websocket allows one
 //     reader and one writer at a time, and this split guarantees exactly that.
 //   - send: the hub sends on it; writePump drains it. Closed by the client's owner exactly once:
-//     the hub after accepting the client, otherwise the connection goroutine.
-//   - isHost, publicID: set by the connection goroutine before the client is registered and
-//     never changed afterwards, so any goroutine may read them without a lock.
+//     the hub once a registration has been delivered to it (whether it accepts or rejects the
+//     connection), otherwise the connection goroutine.
+//
+// Who a connection speaks for (the host, or which participant) is kept by the hub in its own
+// maps, not on the client, so nothing here changes after creation.
 type client struct {
 	conn *websocket.Conn
 	send chan []byte
-
-	isHost   bool
-	publicID string // players only: the participant this connection speaks for
 }
 
 func newClient(conn *websocket.Conn) *client {

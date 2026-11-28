@@ -53,8 +53,8 @@ by the hub. The REST layer never modifies a live session.
 | `registry.requests` | handler → registry | no | `get`, `create` (with the loaded session data) or `remove`. Each request carries its own reply channel (request/response over channels) |
 | `hub.register` | handler → hub | no | A connection whose identity has been checked. The hub replies only through that client's `send` channel (`session:joined`, snapshot, or `error` then close), never on a separate reply channel |
 | `hub.unregister` | readPump → hub | no | Sent when the socket closes |
-| `hub.inbound` | readPump → hub | small | Answers and host commands, already tagged with the sender's participant / host identity |
-| `client.send` | hub → writePump | yes | If full, the hub drops that client instead of blocking the whole session. Closed by whoever owns the client: the hub once it has accepted it, otherwise the connection goroutine. Closing it tells writePump to send a close frame and exit |
+| `hub.inbound` | readPump → hub | 256 | Answers and host commands, tagged with the sending connection; the hub maps that connection to the host or a participant |
+| `client.send` | hub → writePump | yes | If full, the hub drops that client instead of blocking the whole session. Closed by whoever owns the client: the hub once a registration has been delivered to it (accepted or rejected), otherwise the connection goroutine. Closing it tells writePump to send a close frame and exit |
 | `dbwriter.answers` | hub → DB writer | yes, generous | Scored answers |
 | `time.Timer.C` / `time.Ticker.C` | runtime → hub / DB writer | built in | Question timer, host timeout, 250 ms answer-counts ticker (running only while a question is open), DB flush ticker |
 | `done` (or `context.Context`) | closer → everyone | — | **Closed** to signal shutdown |
@@ -100,6 +100,11 @@ replaced, so the hub only cleans up that old connection and changes nothing else
 
 On `register` for a participant (or host) who already has an attached connection, the hub sends
 `session:replaced` to the old connection, closes it, and attaches the new one.
+
+When a connection arrives, the hub tells everyone else first (`player:joined`,
+`player:returned`, `host:status`) and only then sends the new connection its own messages. If
+those sends fail and the connection is dropped, the "left" message then correctly follows the
+"arrived" one.
 
 ## Pitfalls this design must avoid
 - **Sending to a goroutine that has exited blocks forever.** Every send to a hub is a `select`
