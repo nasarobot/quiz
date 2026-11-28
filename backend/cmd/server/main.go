@@ -19,6 +19,7 @@ import (
 	"quiz/internal/db"
 	"quiz/internal/httpx"
 	"quiz/internal/quiz"
+	"quiz/internal/session"
 )
 
 const (
@@ -61,6 +62,7 @@ func run() error {
 	}
 	authHandler := auth.NewHandler(authService)
 	quizHandler := quiz.NewHandler(quiz.NewService(pool))
+	sessionHandler := session.NewHandler(session.NewService(pool))
 
 	// Routes (docs/rest-api.md → Endpoint summary). Patterns are "METHOD /path"; ServeMux
 	// answers 405 for a known path with the wrong method and 404 for an unknown path.
@@ -75,6 +77,12 @@ func run() error {
 	mux.HandleFunc("GET /api/quizzes/{id}", auth.Require(tokens, quizHandler.Get))
 	mux.HandleFunc("PUT /api/quizzes/{id}", auth.Require(tokens, quizHandler.Update))
 	mux.HandleFunc("DELETE /api/quizzes/{id}", auth.Require(tokens, quizHandler.Delete))
+
+	mux.HandleFunc("POST /api/quizzes/{id}/sessions", auth.Require(tokens, sessionHandler.Create))
+	mux.HandleFunc("GET /api/sessions", auth.Require(tokens, sessionHandler.List))
+	mux.HandleFunc("GET /api/sessions/{id}", auth.Require(tokens, sessionHandler.Get))
+	mux.HandleFunc("POST /api/sessions/{id}/questions/{question_id}/invalidate",
+		auth.Require(tokens, sessionHandler.Invalidate))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
