@@ -20,8 +20,22 @@ rules in `identity.md`.
 The first message must be `host:auth`, `player:join` or `player:rejoin`, within **5 seconds**
 of connecting. Otherwise the server sends `error` and closes the connection.
 
-`reconnecting-websocket` reopens dropped sockets automatically, so the client sends its
-identity message from its `onopen` handler on **every** open, not only the first.
+### Reconnecting (client)
+The frontend uses the browser's native `WebSocket` with a small hand-written reconnect hook (no
+client library). Its rules:
+- **Identity on every open.** The client sends its identity message from `onopen` on **every**
+  open, not only the first.
+- **No offline queue.** Messages the app tries to send while the socket is not open are dropped,
+  never replayed later: a stale answer or host command sent ahead of the identity message would
+  get the connection closed with `bad_message`.
+- **Retry with backoff** after an unexpected close: 0.5 s doubling to a 10 s cap, with random
+  jitter, reset after a successful open. An attempt that has not opened within 10 s is abandoned
+  and retried.
+- **Stop for good** after a terminal message: `session:ended`, `session:replaced`, or an `error`
+  with code `unauthorized`, `session_not_found`, `session_ended` or `identity_timeout`. Retrying
+  would only get the same answer (or, for `session:replaced`, fight the other tab).
+- **Clean up on unmount:** close the socket, cancel any pending retry, and never reconnect
+  afterwards.
 
 ### How a player's browser chooses join or rejoin
 The browser keeps one `localStorage` entry per room code, e.g. key `quiz:player:K7QX2M` with

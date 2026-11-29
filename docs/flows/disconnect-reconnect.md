@@ -31,7 +31,8 @@ summary:
    scores 0 for them.
 
 ## Player reconnects (refresh or network drop)
-1. `reconnecting-websocket` reopens the socket automatically (or the page reloads).
+1. The client's reconnect hook reopens the socket automatically with backoff (or the page
+   reloads). See `../ws-protocol.md` → Reconnecting.
 2. The client sends **rejoin** with the room code and the `private_id` from `localStorage`.
 3. Hub finds the participant, attaches the new connection (with a fresh readPump/writePump
    pair), marks it connected, sends the host `player:returned`, and sends the player the
