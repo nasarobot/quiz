@@ -310,7 +310,7 @@ function EndedScreen({ state }) {
 const GONE_MESSAGES = {
   session_replaced: ['Opened somewhere else', 'This game is now open in another tab or window.'],
   session_not_found: ['Game not found', null], // message depends on the room code, below
-  session_ended: ['This game has ended', 'It finished before you connected.'],
+  session_ended: ['This game has ended', 'It is no longer running.'],
   identity_timeout: ['Could not connect', 'Reload the page to try again.'],
 }
 

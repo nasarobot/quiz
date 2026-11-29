@@ -45,12 +45,21 @@ entry for this room code exists?
  ├─ no  → show name form → player:join {room_code, display_name}
  │        → session:joined → save entry immediately → session:snapshot
  └─ yes → player:rejoin {room_code, private_id}
-          ├─ ok    → session:snapshot (name and score kept)
-          └─ error (session_not_found / session_ended / unknown private_id)
-                   → delete entry → show name form
+          ├─ ok                → session:snapshot (name and score kept)
+          ├─ session_not_found → delete entry → show name form (join afresh)
+          └─ session_ended     → delete entry → show "This game has ended"
 ```
-- A stale entry from a previous session with a reused room code fails the rejoin lookup and is
-  cleared.
+How the server answers a rejoin:
+1. It looks for the **live** session using the room code (not ended), as for a join. If there is
+   one, the hub checks the `private_id` against that session. A stale entry from an older game
+   whose room code has since been reused is unknown there, so the reply is `session_not_found`
+   and the player joins the new game.
+2. Only if **no live session** uses the code does it check whether the `private_id` was a
+   participant of a session with that code. If so, that game has ended (and the code is not
+   reused yet): `session_ended`. Otherwise `session_not_found`.
+
+So a reused room code always leads to the new game, and a player coming back to a finished game
+(for example after a server restart ended it) is told it has ended.
 - A second tab in the same browser rejoins as the same player and replaces the first tab's
   connection (`session:replaced`).
 

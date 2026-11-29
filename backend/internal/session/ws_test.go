@@ -64,6 +64,9 @@ func TestIdentityRefusedBeforeDatabase(t *testing.T) {
 		{"display name too long", `{"type":"player:join","data":{"room_code":"K7QX2M","display_name":"` + strings.Repeat("é", 31) + `"}}`, codeBadMessage},
 		{"room code wrong length", `{"type":"player:join","data":{"room_code":"K7Q","display_name":"Sam"}}`, codeSessionNotFound},
 		{"rejoin without private_id", `{"type":"player:rejoin","data":{"room_code":"K7QX2M"}}`, codeBadMessage},
+		// No live session (code too short), and the ended-session fallback is skipped because
+		// the private_id is not a UUID, so this never reaches the database.
+		{"rejoin with unknown code and malformed private_id", `{"type":"player:rejoin","data":{"room_code":"K7Q","private_id":"nope"}}`, codeSessionNotFound},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

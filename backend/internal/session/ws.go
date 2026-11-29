@@ -207,26 +207,66 @@ func (h *WSHandler) identifyRejoin(ctx context.Context, raw json.RawMessage) (*H
 		return nil, registration{}, refuse(codeBadMessage, "player:rejoin needs room_code and private_id")
 	}
 
+	// 1. The live session using this room code, as for a join. If there is one, the hub checks
+	//    the private_id against its own memory: a seat from an older game with the same code is
+	//    unknown there (session_not_found), so the client clears it and joins the new game.
 	s, err := h.loadSessionByRoomCode(ctx, data.RoomCode)
 	if err != nil {
+		var ce *connError
+		if errors.As(err, &ce) && ce.code == codeSessionNotFound {
+			// 2. No live session has this code. If this seat belonged to a session with this
+			//    code, that game has ended (and the code is not reused yet): say so, instead of
+			//    a bare "not found" that the client would read as a stale seat.
+			return nil, registration{}, h.rejoinEndedOrNotFound(ctx, data.PrivateID, data.RoomCode, err)
+		}
 		return nil, registration{}, err
 	}
 	hub, err := h.findHub(ctx, s)
 	if err != nil {
 		return nil, registration{}, err
 	}
-	// The hub checks the private_id against its own memory, so no lookup here.
 	return hub, registration{kind: regRejoin, privateID: data.PrivateID}, nil
+}
+
+// rejoinEndedOrNotFound is the fallback for a rejoin whose room code no live session uses. It
+// returns session_ended if the private_id was a participant of a session with that code (which
+// must have ended), otherwise notFound unchanged. Only reached on this rare path, so a normal
+// rejoin costs no extra query.
+func (h *WSHandler) rejoinEndedOrNotFound(ctx context.Context, privateID, roomCode string, notFound error) error {
+	if !httpx.IsUUID(privateID) {
+		return notFound // not a UUID: cannot be anyone's seat (and would fail the uuid cast)
+	}
+	var wasHere bool
+	err := db.WithRetry(ctx, func(ctx context.Context) error {
+		return h.pool.QueryRow(ctx, `
+			select exists (
+				select 1 from participants p
+				join sessions s on s.id = p.session_id
+				where p.private_id = $1 and s.room_code = $2
+			)`, privateID, normalizeRoomCode(roomCode)).Scan(&wasHere)
+	})
+	if err != nil {
+		return err
+	}
+	if wasHere {
+		return refuse(codeSessionEnded, "Session has ended")
+	}
+	return notFound
 }
 
 // loadSessionByRoomCode finds the session currently using a room code. Room codes are unique
 // only among sessions that have not ended, so an ended session is never found this way.
 func (h *WSHandler) loadSessionByRoomCode(ctx context.Context, roomCode string) (sessionRow, error) {
-	code := strings.ToUpper(strings.TrimSpace(roomCode))
+	code := normalizeRoomCode(roomCode)
 	if len(code) != roomCodeLength {
 		return sessionRow{}, refuse(codeSessionNotFound, "No session with that room code")
 	}
 	return h.loadSession(ctx, "where room_code = $1 and status <> 'ended'", code)
+}
+
+// normalizeRoomCode trims and upper-cases, so "k7qx2m " finds K7QX2M.
+func normalizeRoomCode(roomCode string) string {
+	return strings.ToUpper(strings.TrimSpace(roomCode))
 }
 
 // loadSession reads one session. where is one of the fixed clauses above, never user input.
