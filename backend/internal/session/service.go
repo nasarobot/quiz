@@ -192,14 +192,17 @@ func (s *Service) Invalidate(ctx context.Context, userID, sessionID, questionID 
 				return err
 			}
 
-			// Recalculate totals from scratch (SQL from docs/schema.md → Score handling).
+			// Recalculate totals from scratch (SQL from docs/schema.md → Score handling). Only
+			// completed questions count, the same rule as during the live game: a question left
+			// `active` by a crash mid-question has some answers saved but was never scored, and
+			// must not start counting now.
 			if _, err := tx.Exec(ctx, `
 				update participants p
 				set score = coalesce((
 				  select sum(a.points)
 				  from answers a
 				  join session_questions sq on sq.id = a.session_question_id
-				  where a.participant_id = p.public_id and sq.status <> 'invalidated'
+				  where a.participant_id = p.public_id and sq.status = 'completed'
 				), 0)
 				where p.session_id = $1`, sessionID); err != nil {
 				return err

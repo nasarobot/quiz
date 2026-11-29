@@ -203,7 +203,8 @@ alter table answers enable row level security;
   where p.public_id = s.public_id;
   ```
 - Invalidating a completed question after the session has ended (REST) sets its status and
-  recalculates scores from the remaining valid answers, in one transaction:
+  recalculates scores from the answers to the remaining **completed** questions, in one
+  transaction:
   ```sql
   update session_questions set status = 'invalidated' where id = $1;
 
@@ -212,11 +213,13 @@ alter table answers enable row level security;
     select sum(a.points)
     from answers a
     join session_questions sq on sq.id = a.session_question_id
-    where a.participant_id = p.public_id and sq.status <> 'invalidated'
+    where a.participant_id = p.public_id and sq.status = 'completed'
   ), 0)
   where p.session_id = $2;
   ```
-  Answer rows are never deleted.
+  Answer rows are never deleted. Only `completed` questions are summed, matching what the hub
+  scored live: an interrupted question (left `active`, see `states.md`) may have saved answers
+  but was never scored.
 
 ## Fast paths during a live session
 | Query | Served by |

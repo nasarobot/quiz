@@ -263,7 +263,8 @@ Errors: `404`.
 
 ### `POST /api/sessions/{id}/questions/{question_id}/invalidate`
 Marks a completed question of an ended session as `invalidated` and recalculates every
-participant's score from the remaining valid answers (one transaction; answers are kept).
+participant's score from the answers to the remaining `completed` questions (one transaction;
+answers are kept; an interrupted question, left `active`, never counts).
 `200`: the updated session, same shape as `GET /api/sessions/{id}`.
 Errors: `404`, `409 invalid_state` (session not `ended`, or question not `completed`).
 

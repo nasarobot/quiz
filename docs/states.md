@@ -36,6 +36,10 @@ pending ──host: publish──► active ──timer expires──► complet
 
 - A question can **not** be invalidated while it is `active`.
 - Post-session invalidation is allowed only for `completed` questions of `ended` sessions.
+- **Interrupted question:** if the server stops while a question is open, the session is ended on
+  the next connection (`architecture.md` → Lifecycle) and that question stays `active`. That is
+  the crash marker: its answers may be saved, but it was never revealed or scored, and it never
+  counts towards scores. The results page shows it as "Interrupted, not scored".
 
 ## Hub phase (in memory)
 | Phase | Stored session / current question | Host sees | Players see |
