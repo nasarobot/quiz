@@ -72,7 +72,9 @@ function HostSession({ sessionId, onTakeOver }) {
 }
 
 function HostHeader({ state, allowed, onEnd }) {
-  if (!state.session) return null
+  // Hidden once this tab has lost the session (another tab took over, etc.): its counts would
+  // be stale. At the normal end the header stays, above the final results.
+  if (!state.session || (state.terminal && state.phase !== 'ended')) return null
   const connected = state.players.filter((p) => p.connected).length
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
