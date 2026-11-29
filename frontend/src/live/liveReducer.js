@@ -26,6 +26,7 @@ export const initialState = {
 
   question: null, // { position, text?, options?, time_limit_seconds? } as far as this role may see
   deadline: null, // local ms timestamp when the open question's countdown reaches 0
+  durationMs: null, // the open question's full length, for drawing the countdown ring
   correctIndex: null, // host: from preview on; player: at reveal
   counts: null, // per-option answer counts (host while open; everyone at reveal)
 
@@ -41,6 +42,7 @@ export const initialState = {
 // Fields that belong to one question; cleared whenever a new one starts.
 const freshQuestion = {
   deadline: null,
+  durationMs: null,
   correctIndex: null,
   counts: null,
   answeredIndex: null,
@@ -70,6 +72,8 @@ function fromSnapshot(state, data, receivedAt) {
     counts: data.counts ?? null,
     leaderboard: data.leaderboard ?? [],
     deadline: deadlineFrom(q?.remaining_ms, receivedAt),
+    // The host knows the full limit; a player reconnecting mid-question only knows what is left.
+    durationMs: q?.time_limit_seconds ? q.time_limit_seconds * 1000 : (q?.remaining_ms ?? null),
   }
   const question = q
     ? { position: q.position, text: q.text, options: q.options, time_limit_seconds: q.time_limit_seconds }
@@ -149,6 +153,7 @@ export function liveReducer(state, action) {
         total: data.total,
         question: { ...state.question, position: data.position, text: data.text, options: data.options },
         deadline: deadlineFrom(data.remaining_ms, action.receivedAt),
+        durationMs: data.remaining_ms, // equals the full time limit when a question opens
         correctIndex: data.correct_index ?? null, // only the host's copy has it
         counts: state.role === 'host' ? data.options.map(() => 0) : null,
       }

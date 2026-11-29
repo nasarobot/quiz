@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from 'react-router'
 
 import RequireAuth from './auth/RequireAuth'
 import Layout from './components/Layout'
+import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
+import PlayerLivePage from './pages/PlayerLivePage'
 import QuizEditorPage from './pages/QuizEditorPage'
 import QuizListPage from './pages/QuizListPage'
 import SignupPage from './pages/SignupPage'
@@ -16,6 +18,10 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+
+      {/* Players have no account: these pages are public. */}
+      <Route path="/play" element={<JoinPage />} />
+      <Route path="/play/:roomCode" element={<PlayerLivePage />} />
 
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>

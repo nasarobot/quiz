@@ -48,6 +48,7 @@ test('player snapshot mid-question restores the deadline and their answer', () =
     5_000,
   ])
   assert.equal(s.deadline, 17_400) // receivedAt + remaining_ms
+  assert.equal(s.durationMs, 12_400) // a player only knows what is left
   assert.equal(s.answeredIndex, 1)
   assert.equal(s.correctIndex, null)
 })
@@ -74,6 +75,7 @@ test('player question flow: get ready → open → answer → reveal → result'
   s = play(s, ['question:open', open, 2_000])
   assert.equal(s.phase, 'open')
   assert.equal(s.deadline, 22_000)
+  assert.equal(s.durationMs, 20_000)
   assert.equal(s.correctIndex, null) // players' copy has none
   assert.equal(s.counts, null) // players get counts only at reveal
 
