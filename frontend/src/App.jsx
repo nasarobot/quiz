@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage'
 import PlayerLivePage from './pages/PlayerLivePage'
 import QuizEditorPage from './pages/QuizEditorPage'
 import QuizListPage from './pages/QuizListPage'
+import SessionResultsPage from './pages/SessionResultsPage'
 import SignupPage from './pages/SignupPage'
 
 /**
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/quizzes/new" element={<QuizEditorPage />} />
           <Route path="/quizzes/:id/edit" element={<QuizEditorPage />} />
           <Route path="/host/sessions/:id" element={<HostLivePage />} />
+          <Route path="/sessions/:id" element={<SessionResultsPage />} />
         </Route>
       </Route>
 

@@ -3,17 +3,19 @@ import { Link, useNavigate } from 'react-router'
 
 import { api } from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
+import PastSessions from '../components/PastSessions'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 /**
  * GET /api/quizzes: the host's quizzes, most recently updated first, with Start session, Edit and
- * Delete. Sessions still waiting or running are listed above, with a link back to their live view.
+ * Delete. Sessions still waiting or running are listed above, with a link back to their live view;
+ * finished ones below, with a link to their results.
  */
 export default function QuizListPage() {
   const navigate = useNavigate()
   const [quizzes, setQuizzes] = useState(null) // null while loading
-  const [liveSessions, setLiveSessions] = useState([])
+  const [sessions, setSessions] = useState([]) // GET /api/sessions, newest first
   const [starting, setStarting] = useState(null) // ID of the quiz whose session is being created
   const [startError, setStartError] = useState('')
   const [loadError, setLoadError] = useState('')
@@ -28,14 +30,17 @@ export default function QuizListPage() {
     api('/quizzes')
       .then((list) => !ignore && setQuizzes(list))
       .catch((err) => !ignore && setLoadError(err.message))
-    // Not essential: if this fails, the page still works without the live sessions strip.
+    // Not essential: if this fails, the page still works without the session lists.
     api('/sessions')
-      .then((list) => !ignore && setLiveSessions(list.filter((s) => s.status !== 'ended')))
+      .then((list) => !ignore && setSessions(list))
       .catch(() => {})
     return () => {
       ignore = true
     }
   }, [])
+
+  const liveSessions = sessions.filter((s) => s.status !== 'ended')
+  const pastSessions = sessions.filter((s) => s.status === 'ended')
 
   // POST /api/quizzes/{id}/sessions, then straight to the live view's lobby.
   async function startSession(quiz) {
@@ -187,6 +192,8 @@ export default function QuizListPage() {
           ))}
         </ul>
       )}
+
+      <PastSessions sessions={pastSessions} />
 
       <ConfirmDialog
         open={toDelete !== null}
