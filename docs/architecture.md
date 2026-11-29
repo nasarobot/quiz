@@ -51,7 +51,7 @@ Within a feature: `handler.go` (parse request → call service → write respons
 - The pool is safe for concurrent use: any goroutine may call it. Each call borrows a connection
   and returns it when done; if all connections are busy, the call waits for one to free up (or
   until its `context` deadline).
-- Limits (Supabase free tier, shared): **max 4 connections**, idle connections closed after
+- Limits (Supabase free tier, shared): **max 10 connections**, idle connections closed after
   5 minutes, connections recycled after 30 minutes, health-checked every minute. Constants in
   `internal/db`.
 - Connects through Supabase's session pooler URL (`DATABASE_URL`). pgx's default prepared-

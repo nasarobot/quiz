@@ -16,7 +16,7 @@ import (
 
 // Pool limits. Supabase's free tier is a small shared database, so the pool stays small.
 const (
-	maxConns          = 4
+	maxConns          = 10
 	minConns          = 0 // hold no idle connections open on the shared database
 	maxConnIdleTime   = 5 * time.Minute
 	maxConnLifetime   = 30 * time.Minute
