@@ -34,7 +34,7 @@ func (f *fakeHubs) count() int {
 func runRegistry(t *testing.T) (*Registry, *fakeHubs, func()) {
 	t.Helper()
 	fake := &fakeHubs{}
-	r := NewRegistry(fake.start)
+	r := newRegistry(fake.start)
 	ctx, cancel := context.WithCancel(context.Background())
 	go r.Run(ctx)
 
@@ -139,7 +139,7 @@ func TestRegistryCallsAfterStopDoNotBlock(t *testing.T) {
 
 func TestRegistryPassesItsContextToHubs(t *testing.T) {
 	var got context.Context
-	r := NewRegistry(func(ctx context.Context, s liveSession) *Hub {
+	r := newRegistry(func(ctx context.Context, s liveSession) *Hub {
 		got = ctx // written on the registry goroutine, read below only after Run has returned
 		return &Hub{}
 	})

@@ -1,6 +1,12 @@
 package session
 
-import "context"
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"quiz/internal/dbwriter"
+)
 
 // Registry keeps track of which live session has which hub. Its map is owned by the registry
 // goroutine (Run) alone: other goroutines never touch it, they send a request on a channel and
@@ -34,8 +40,23 @@ type registryRequest struct {
 	reply     chan *Hub   // opGet, opCreate: where the answer goes; nil for opRemove
 }
 
-// NewRegistry returns a registry that starts hubs with startHub. Start it with go r.Run(ctx).
-func NewRegistry(startHub func(ctx context.Context, s liveSession) *Hub) *Registry {
+// NewRegistry returns the server's registry. Its hubs write statuses and scores through pool
+// and send answers to submitAnswer (the DB writer). Start it with go r.Run(ctx).
+func NewRegistry(pool *pgxpool.Pool, submitAnswer func(dbwriter.Answer)) *Registry {
+	st := &pgStore{pool: pool}
+
+	// The hubs need the registry's Remove, and the registry needs a way to start hubs, so the
+	// closure refers to r, which is assigned on the next line. It only runs later, from Run,
+	// by which time r is set.
+	var r *Registry
+	r = newRegistry(func(ctx context.Context, s liveSession) *Hub {
+		return startHub(ctx, s, hubDeps{store: st, submitAnswer: submitAnswer, remove: r.Remove})
+	})
+	return r
+}
+
+// newRegistry returns a registry that starts hubs with startHub. Tests pass a fake.
+func newRegistry(startHub func(ctx context.Context, s liveSession) *Hub) *Registry {
 	return &Registry{
 		requests: make(chan registryRequest), // unbuffered: each request is handed over directly
 		done:     make(chan struct{}),

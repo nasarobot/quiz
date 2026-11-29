@@ -118,6 +118,9 @@ those sends fail and the connection is dropped, the "left" message then correctl
 - **Closing a channel twice panics.** Only the owner closes its channels, exactly once.
 - **Sharing a map or slice through a channel.** Send copies or never-modified bytes (see
   "Passing data between goroutines").
+- **An answer losing the race with the timer.** When the question timer and a queued answer are
+  both ready, `select` picks either. Before revealing, the hub handles the messages already
+  queued on `inbound`; each answer is still checked against its own receive time.
 - **A late `unregister` after a reconnect.** Compare connections before marking anyone
   disconnected (see "Reconnect race").
 

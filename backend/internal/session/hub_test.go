@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"quiz/internal/question"
 )
 
 // The hub never touches a client's socket, only its send channel, so these tests use clients
@@ -15,16 +13,7 @@ import (
 
 func startTestHub(t *testing.T) *Hub {
 	t.Helper()
-	h := newHub(liveSession{
-		ID: "s1", RoomCode: "K7QX2M", QuizTitle: "World Capitals", HostUserID: "u1",
-		Questions: make([]question.Question, 3),
-	})
-	ctx, cancel := context.WithCancel(context.Background())
-	go h.run(ctx)
-	t.Cleanup(func() {
-		cancel()
-		<-h.done
-	})
+	h, _ := startFlowHub(t, testQuestions(3), testTiming)
 	return h
 }
 
@@ -304,7 +293,7 @@ func TestBadAndStrayMessages(t *testing.T) {
 }
 
 func TestRegisterAfterHubStopped(t *testing.T) {
-	h := newHub(liveSession{ID: "s1"})
+	h := newHub(liveSession{ID: "s1"}, newFakeDeps().deps(), testTiming)
 	ctx, cancel := context.WithCancel(context.Background())
 	go h.run(ctx)
 	cancel()
@@ -316,7 +305,7 @@ func TestRegisterAfterHubStopped(t *testing.T) {
 }
 
 func TestShutdownClosesEveryConnection(t *testing.T) {
-	h := newHub(liveSession{ID: "s1"})
+	h := newHub(liveSession{ID: "s1"}, newFakeDeps().deps(), testTiming)
 	ctx, cancel := context.WithCancel(context.Background())
 	go h.run(ctx)
 

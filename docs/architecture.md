@@ -91,7 +91,9 @@ the host is away, until the host returns or the 10-minute host timeout ends the 
 | Answers | DB writer | Batched | High volume; see below |
 | Post-session invalidation + score recalculation | REST service | On request | One transaction |
 
-All writes use retry with backoff on transient errors.
+All writes use retry with backoff on transient errors. The hub sends its messages first and
+writes to the database after, so a slow write never delays what people see; a failed write is
+logged and the live session carries on from memory.
 
 ## Answer write path
 ```
@@ -114,5 +116,7 @@ bad SQL) are not retried. Values are constants in code.
 - The hub tracks whether a host connection is attached.
 - On host disconnect it broadcasts `host disconnected` and starts a 10-minute timer; on host
   reconnect it stops the timer and broadcasts `host connected`.
+- The same timer also starts when a hub is created without a host (a player connected first),
+  so a session whose host never connects still ends.
 - If the timer fires, the hub ends the session.
 - See `flows/disconnect-reconnect.md`.

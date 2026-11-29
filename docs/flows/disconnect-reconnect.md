@@ -37,8 +37,10 @@ summary:
    pair), marks it connected, sends the host `player:returned`, and sends the player the
    snapshot. If the old connection's `unregister` arrives late, it is ignored (see
    `../concurrency.md` → Reconnect race).
-4. If the session has ended, the player gets the final leaderboard. If the `private_id` is
-   unknown, the client clears it and shows the join screen.
+4. If the session has ended (`session_ended`) or the `private_id` is unknown
+   (`session_not_found`), the client clears its entry and shows the join screen. The final
+   leaderboard is shown only to players who received `session:ended` while connected; it is not
+   sent again on a later reconnect.
 
 ## Host disconnects
 1. Hub notes that no host connection is attached and broadcasts **host disconnected**.

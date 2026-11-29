@@ -11,6 +11,8 @@ rules in `identity.md`.
   { "type": "area:event", "data": { } }
   ```
   `data` is omitted when a message has no payload.
+- **Positions are 0-based**, as in the REST API: the first question is `position: 0`. Screens
+  show `position + 1`.
 - **Clients never send timestamps.** All times (`answered_at`, `started_at`, timers) are taken
   on the server. Network latency is treated as negligible.
 

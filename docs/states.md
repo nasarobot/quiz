@@ -17,7 +17,8 @@ waiting ──host: start──► active ──host: end / last question done�
 | `active` | Host has started the quiz. Players can still join late. |
 | `ended` | Finished. No joins, no WebSocket activity. Room code becomes reusable. |
 
-- **End is allowed at any point.** Questions never played stay `pending`.
+- **End is allowed at any point.** Questions never played stay `pending`. If a question is open,
+  it is completed first, so the answers already given still count.
 - **Host timeout:** if the host has been disconnected for 10 minutes, the hub ends the session.
 - `started_at` / `ended_at` are set on the corresponding transitions.
 
