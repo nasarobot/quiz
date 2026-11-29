@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 
 import RequireAuth from './auth/RequireAuth'
 import Layout from './components/Layout'
+import HostLivePage from './pages/HostLivePage'
 import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
 import PlayerLivePage from './pages/PlayerLivePage'
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/quizzes" element={<QuizListPage />} />
           <Route path="/quizzes/new" element={<QuizEditorPage />} />
           <Route path="/quizzes/:id/edit" element={<QuizEditorPage />} />
+          <Route path="/host/sessions/:id" element={<HostLivePage />} />
         </Route>
       </Route>
 

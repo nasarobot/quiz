@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { api } from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/** GET /api/quizzes: the host's quizzes, most recently updated first, with Edit and Delete. */
+/**
+ * GET /api/quizzes: the host's quizzes, most recently updated first, with Start session, Edit and
+ * Delete. Sessions still waiting or running are listed above, with a link back to their live view.
+ */
 export default function QuizListPage() {
+  const navigate = useNavigate()
   const [quizzes, setQuizzes] = useState(null) // null while loading
+  const [liveSessions, setLiveSessions] = useState([])
+  const [starting, setStarting] = useState(null) // ID of the quiz whose session is being created
+  const [startError, setStartError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [toDelete, setToDelete] = useState(null) // the quiz whose delete dialog is open
   const [deleting, setDeleting] = useState(false)
@@ -21,10 +28,27 @@ export default function QuizListPage() {
     api('/quizzes')
       .then((list) => !ignore && setQuizzes(list))
       .catch((err) => !ignore && setLoadError(err.message))
+    // Not essential: if this fails, the page still works without the live sessions strip.
+    api('/sessions')
+      .then((list) => !ignore && setLiveSessions(list.filter((s) => s.status !== 'ended')))
+      .catch(() => {})
     return () => {
       ignore = true
     }
   }, [])
+
+  // POST /api/quizzes/{id}/sessions, then straight to the live view's lobby.
+  async function startSession(quiz) {
+    setStarting(quiz.id)
+    setStartError('')
+    try {
+      const session = await api(`/quizzes/${quiz.id}/sessions`, { method: 'POST' })
+      navigate(`/host/sessions/${session.id}`)
+    } catch (err) {
+      setStartError(`Could not start "${quiz.title}": ${err.message}`)
+      setStarting(null)
+    }
+  }
 
   async function confirmDelete() {
     setDeleting(true)
@@ -54,6 +78,37 @@ export default function QuizListPage() {
           New quiz
         </Link>
       </div>
+
+      {liveSessions.length > 0 && (
+        <div className="card bg-base-200 border border-primary/40 mb-6">
+          <div className="card-body py-4">
+            <h2 className="card-title text-base">Live sessions</h2>
+            <ul className="list">
+              {liveSessions.map((s) => (
+                <li key={s.id} className="list-row items-center">
+                  <span className={`status ${s.status === 'active' ? 'status-success' : 'status-warning'}`} />
+                  <div>
+                    <div className="font-semibold">{s.quiz_title}</div>
+                    <div className="text-sm text-base-content/60">
+                      Room <span className="font-mono">{s.room_code}</span> ·{' '}
+                      {s.status === 'active' ? 'running' : 'waiting to start'}
+                    </div>
+                  </div>
+                  <Link to={`/host/sessions/${s.id}`} className="btn btn-sm btn-primary">
+                    Open live view
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {startError && (
+        <div role="alert" className="alert alert-error alert-soft mb-4">
+          <span>{startError}</span>
+        </div>
+      )}
 
       {loadError && (
         <div role="alert" className="alert alert-error alert-soft">
@@ -105,6 +160,15 @@ export default function QuizListPage() {
                   </div>
                 </div>
                 <div className="flex gap-2">
+                  <button
+                    className="btn btn-sm btn-primary"
+                    disabled={quiz.question_count === 0 || starting !== null}
+                    title={quiz.question_count === 0 ? 'Add questions first' : undefined}
+                    onClick={() => startSession(quiz)}
+                  >
+                    {starting === quiz.id && <span className="loading loading-spinner loading-xs" />}
+                    Start session
+                  </button>
                   <Link to={`/quizzes/${quiz.id}/edit`} className="btn btn-sm">
                     Edit
                   </Link>
