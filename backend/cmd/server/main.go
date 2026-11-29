@@ -1,4 +1,4 @@
-// Command server is the quiz backend: REST API and (later) WebSocket endpoint.
+// Command server is the quiz backend: REST API and WebSocket endpoint.
 //
 // main only wires things together: config → database pool → routes → HTTP server.
 // Business logic lives in the internal/<feature> packages.
@@ -57,7 +57,7 @@ func run() error {
 	log.Println("database pool ready")
 
 	// The answer writer gets its own context, not ctx: on Ctrl+C it must keep running until the
-	// HTTP server (and later the hubs) have stopped submitting, then do its final flush.
+	// hubs have stopped submitting, then do its final flush.
 	writerCtx, stopWriter := context.WithCancel(context.Background())
 	defer stopWriter()
 	answerWriter := dbwriter.New(pool)
@@ -71,6 +71,14 @@ func run() error {
 	authHandler := auth.NewHandler(authService)
 	quizHandler := quiz.NewHandler(quiz.NewService(pool))
 	sessionHandler := session.NewHandler(session.NewService(pool))
+
+	// Live sessions. The registry (and every hub it starts) gets its own context too, cancelled
+	// during shutdown before the answer writer's, so the hubs stop submitting answers first.
+	registryCtx, stopRegistry := context.WithCancel(context.Background())
+	defer stopRegistry()
+	registry := session.NewRegistry(pool, answerWriter.Submit)
+	go registry.Run(registryCtx)
+	wsHandler := session.NewWSHandler(pool, registry, tokens)
 
 	// Routes (docs/rest-api.md → Endpoint summary). Patterns are "METHOD /path"; ServeMux
 	// answers 405 for a known path with the wrong method and 404 for an unknown path.
@@ -91,6 +99,9 @@ func run() error {
 	mux.HandleFunc("GET /api/sessions/{id}", auth.Require(tokens, sessionHandler.Get))
 	mux.HandleFunc("POST /api/sessions/{id}/questions/{question_id}/invalidate",
 		auth.Require(tokens, sessionHandler.Invalidate))
+
+	// WebSocket (docs/ws-protocol.md). No auth middleware: identity is the first message.
+	mux.HandleFunc("GET /ws", wsHandler.Connect)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -118,13 +129,21 @@ func run() error {
 		log.Println("shutting down")
 	}
 
-	// Stop accepting new requests and wait for in-flight ones to finish.
+	// Shutdown, in order, so each step only stops things nothing still needs:
+	// 1. Stop accepting new requests and wait for in-flight REST requests to finish.
+	//    (Shutdown does not wait for WebSocket connections: once upgraded they are no longer
+	//    HTTP requests as far as the server is concerned.)
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancelShutdown()
 	shutdownErr := srv.Shutdown(shutdownCtx)
 
-	// Then let the answer writer flush what it holds. The deferred pool.Close() runs after this
-	// returns, once nothing is using the database.
+	// 2. Stop every hub; each closes its connections. Wait until all have exited.
+	stopRegistry()
+	<-registry.Done()
+	log.Println("live sessions stopped")
+
+	// 3. Let the answer writer flush what it holds. The deferred pool.Close() runs after this
+	//    returns, once nothing is using the database.
 	stopWriter()
 	<-answerWriter.Done()
 	log.Println("answer writer flushed")

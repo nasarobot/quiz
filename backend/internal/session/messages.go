@@ -51,6 +51,7 @@ const (
 	codeSessionEnded    = "session_ended"
 	codeInvalidState    = "invalid_state"
 	codeAnswerRejected  = "answer_rejected"
+	codeServerError     = "server_error"
 )
 
 // Hub phases (docs/states.md → Hub phase). Sent in snapshots as `phase`.

@@ -59,6 +59,21 @@ by the hub. The REST layer never modifies a live session.
 | `time.Timer.C` / `time.Ticker.C` | runtime → hub / DB writer | built in | Question timer, host timeout, 250 ms answer-counts ticker (running only while a question is open), DB flush ticker |
 | `done` (or `context.Context`) | closer → everyone | — | **Closed** to signal shutdown |
 
+## Shutdown
+On Ctrl+C / `docker stop`, `main` stops things in an order where each step only stops what
+nothing still needs:
+1. The HTTP server stops accepting requests and waits for in-flight REST requests. (Upgraded
+   WebSocket connections are not HTTP requests any more, so it does not wait for them.)
+2. The registry's context is cancelled. The registry stops taking requests (closes `done`), every
+   hub closes its connections and exits, and the registry waits for each hub's `done` before
+   closing its own "stopped" channel. A hub ending at that moment calls `Remove`, which returns
+   at once because the registry's `done` is already closed.
+3. Once no hub can submit an answer, the DB writer is stopped and flushes what it holds.
+4. The database pool is closed.
+
+Sessions are not ended in the database at shutdown; the server-restart rule
+(`architecture.md` → Lifecycle) ends them when someone next connects.
+
 ## Hub in-memory caches
 The hub keeps everything a live session needs in memory, so no live-session event reads from
 Postgres or recomputes from scratch:

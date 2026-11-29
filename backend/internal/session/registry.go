@@ -17,7 +17,8 @@ import (
 // asking for a hub to be created, so a slow query never holds up other sessions' lookups.
 type Registry struct {
 	requests chan registryRequest
-	done     chan struct{} // closed when Run returns
+	done     chan struct{} // closed when Run stops taking requests (shutdown has begun)
+	stopped  chan struct{} // closed after that, once every hub has exited
 
 	// startHub creates a hub for a session and starts its goroutine. In production it is the
 	// real hub constructor; tests pass a fake.
@@ -60,15 +61,18 @@ func newRegistry(startHub func(ctx context.Context, s liveSession) *Hub) *Regist
 	return &Registry{
 		requests: make(chan registryRequest), // unbuffered: each request is handed over directly
 		done:     make(chan struct{}),
+		stopped:  make(chan struct{}),
 		startHub: startHub,
 	}
 }
 
 // Run is the registry goroutine's loop. Hubs it starts are given ctx, so cancelling ctx stops
 // the registry and tells every hub to stop too.
+//
+// On shutdown Run waits for every hub to exit before closing stopped. main waits on Done for
+// that, and only then stops the DB writer, so no hub can submit an answer after the writer is
+// gone.
 func (r *Registry) Run(ctx context.Context) {
-	defer close(r.done)
-
 	hubs := make(map[string]*Hub) // session ID → hub; only this goroutine ever reads or writes it
 
 	for {
@@ -98,9 +102,22 @@ func (r *Registry) Run(ctx context.Context) {
 			}
 
 		case <-ctx.Done():
+			// Stop taking requests first. A hub that ends right now calls Remove, which then
+			// returns at once (it selects on done) instead of waiting for a reply that would
+			// never come while this goroutine waits for that same hub below.
+			close(r.done)
+			for _, h := range hubs {
+				<-h.done // closed when that hub's run returns
+			}
+			close(r.stopped)
 			return
 		}
 	}
+}
+
+// Done is closed once the registry and every hub it started have stopped.
+func (r *Registry) Done() <-chan struct{} {
+	return r.stopped
 }
 
 // Get returns the hub for a session, or nil if it has none (or the registry has stopped).

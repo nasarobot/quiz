@@ -78,16 +78,16 @@ func WriteInternal(w http.ResponseWriter, r *http.Request, err error) {
 // become a 500); to the client, an ID that can't exist is simply not found.
 func PathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
 	id := r.PathValue(name)
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		WriteError(w, http.StatusNotFound, CodeNotFound, "Not found")
 		return "", false
 	}
 	return id, true
 }
 
-// isUUID reports whether s has the canonical UUID form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+// IsUUID reports whether s has the canonical UUID form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 // (hex digits, either case).
-func isUUID(s string) bool {
+func IsUUID(s string) bool {
 	if len(s) != 36 {
 		return false
 	}

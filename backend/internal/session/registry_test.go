@@ -21,7 +21,15 @@ func (f *fakeHubs) start(ctx context.Context, s liveSession) *Hub {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.started = append(f.started, s)
-	return &Hub{session: s}
+	return exitedHub(s)
+}
+
+// exitedHub is a hub whose goroutine has already finished: its done channel is closed, so the
+// registry's shutdown wait for it returns at once.
+func exitedHub(s liveSession) *Hub {
+	h := &Hub{session: s, done: make(chan struct{})}
+	close(h.done)
+	return h
 }
 
 func (f *fakeHubs) count() int {
@@ -137,18 +145,41 @@ func TestRegistryCallsAfterStopDoNotBlock(t *testing.T) {
 	}
 }
 
+func TestRegistryShutdownWaitsForHubs(t *testing.T) {
+	running := &Hub{done: make(chan struct{})} // a hub that has not exited yet
+	r := newRegistry(func(ctx context.Context, s liveSession) *Hub { return running })
+	ctx, cancel := context.WithCancel(context.Background())
+	go r.Run(ctx)
+	r.Create(liveSession{ID: "s1"})
+
+	cancel()
+	select {
+	case <-r.Done():
+		t.Fatal("Done closed while a hub was still running")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	r.Remove("s1", running) // a hub ending during shutdown must not block on the registry
+	close(running.done)
+	select {
+	case <-r.Done():
+	case <-time.After(time.Second):
+		t.Fatal("Done not closed after the last hub exited")
+	}
+}
+
 func TestRegistryPassesItsContextToHubs(t *testing.T) {
 	var got context.Context
 	r := newRegistry(func(ctx context.Context, s liveSession) *Hub {
 		got = ctx // written on the registry goroutine, read below only after Run has returned
-		return &Hub{}
+		return exitedHub(s)
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	go r.Run(ctx)
 
 	r.Create(liveSession{ID: "s1"})
 	cancel()
-	<-r.done
+	<-r.Done()
 
 	if got != ctx {
 		t.Error("startHub should receive the registry's context, so hubs stop on shutdown")

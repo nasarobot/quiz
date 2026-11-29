@@ -68,6 +68,7 @@ matters for silent drops (network loss, sleeping device).
 | `player:answer` | player | `{position, selected_index}` | `open` |
 
 - `display_name` is trimmed, 1–30 characters, and need not be unique.
+- `room_code` is trimmed and upper-cased before lookup, so `k7qx2m` finds `K7QX2M`.
 - `host:next` on the last question ends the session. `host:invalidate` on the last question also
   ends the session.
 - `player:answer.position` guards against late answers: it must equal the open question's
@@ -240,6 +241,7 @@ Player:
 | `session_ended` | Session has ended | Closed |
 | `invalid_state` | Command not allowed in the current phase | Kept |
 | `answer_rejected` | Wrong position, already answered, option out of range, or too late | Kept |
+| `server_error` | The server failed (e.g. the database was unreachable) while handling the identity message | Closed |
 
 ---
 
