@@ -20,3 +20,6 @@ backend/server
 .vscode/
 .idea/
 .DS_Store
+
+# Claude Code local files (launch configs, test account notes)
+.claude/
