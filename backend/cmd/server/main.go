@@ -103,6 +103,14 @@ func run() error {
 	// WebSocket (docs/ws-protocol.md). No auth middleware: identity is the first message.
 	mux.HandleFunc("GET /ws", wsHandler.Connect)
 
+	// Single-service deploys (Render): also serve the built frontend, so the page, /api and /ws
+	// share one origin without a separate web server. "GET /" matches only what no route above
+	// matches. Locally nginx or Vite serves the frontend and STATIC_DIR is unset.
+	if cfg.StaticDir != "" {
+		mux.Handle("GET /", httpx.SPA(cfg.StaticDir))
+		log.Printf("serving frontend from %s", cfg.StaticDir)
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           mux,

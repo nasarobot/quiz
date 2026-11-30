@@ -18,6 +18,7 @@ type Config struct {
 	DatabaseURL string // Supabase session pooler URL
 	JWTSecret   string // HS256 signing key for host tokens
 	Port        string // HTTP port, default "8080"
+	StaticDir   string // optional: built frontend to serve (single-service deploys); empty = API only
 }
 
 // Load reads and validates the configuration.
@@ -28,6 +29,7 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		JWTSecret:   os.Getenv("JWT_SECRET"),
 		Port:        os.Getenv("PORT"),
+		StaticDir:   os.Getenv("STATIC_DIR"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"

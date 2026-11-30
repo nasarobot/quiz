@@ -31,6 +31,9 @@ REST handlers never touch a hub's in-memory state, and WebSocket handlers never 
 - The browser only ever talks to one origin. Vite's dev proxy (development) or the frontend web
   server (production) forwards `/api` and `/ws` to the backend, so the backend has no CORS
   handling and gorilla/websocket's default same-origin check passes.
+- Single-service hosting (Render): the root `Dockerfile` builds one image in which the Go server
+  also serves the built frontend (`STATIC_DIR`; `httpx.SPA` sends unknown paths to `index.html`,
+  except `/api/` which stays a JSON 404). Same origin again, with no separate web server.
 
 ## Backend packages (feature-sliced)
 | Package | Responsibility |
