@@ -1,0 +1,9 @@
+# Context for the root Dockerfile: keep secrets, build output and dependencies out of the image.
+.git
+.claude
+**/.env
+**/.env.*
+!**/.env.example
+frontend/node_modules
+frontend/dist
+backend/server

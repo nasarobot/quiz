@@ -193,6 +193,17 @@ Open http://localhost:5173. The Vite dev server proxies `/api` and `/ws` to `loc
 (set `API_TARGET` to change it). The Node container uses `--network host` so that proxy can
 reach the backend.
 
+### Deploying to Render (one service)
+The root [`Dockerfile`](Dockerfile) builds a single image: the Go server serves the API, the
+WebSocket and the built frontend from one origin.
+1. Render → New → Web Service → this repository, runtime **Docker** (root `Dockerfile`).
+2. Environment variables: `DATABASE_URL` and `JWT_SECRET` (as in `.env.example`). Render sets
+   `PORT` itself.
+3. Health check path: `/api/health`.
+
+On the free plan the service sleeps after about 15 minutes without traffic (the next visit takes
+30–60 s), and a restart or redeploy ends any live sessions.
+
 ### Ports
 | Port | What |
 |---|---|
