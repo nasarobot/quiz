@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext'
 import FieldError from './FieldError'
@@ -89,6 +89,9 @@ export default function AuthForm({ title, submitLabel, submit, passwordHint, foo
           </button>
 
           <p className="text-sm text-center mt-2">{footer}</p>
+          <Link to="/" className="text-sm text-center text-base-content/60 hover:underline">
+            ← Join a game instead
+          </Link>
         </div>
       </form>
     </main>

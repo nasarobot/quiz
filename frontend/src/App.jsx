@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
 
+import Logout from './auth/Logout'
 import RequireAuth from './auth/RequireAuth'
 import Layout from './components/Layout'
 import HostLivePage from './pages/HostLivePage'
@@ -20,9 +21,11 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/logout" element={<Logout />} />
 
-      {/* Players have no account: these pages are public. */}
-      <Route path="/play" element={<JoinPage />} />
+      {/* Players have no account: these pages are public. The join page is the home page. */}
+      <Route path="/" element={<JoinPage />} />
+      <Route path="/play" element={<Navigate to="/" replace />} />
       <Route path="/play/:roomCode" element={<PlayerLivePage />} />
 
       <Route element={<RequireAuth />}>
@@ -35,8 +38,8 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* "/" and any unknown path go to the quiz list (or login, via RequireAuth). */}
-      <Route path="*" element={<Navigate to="/quizzes" replace />} />
+      {/* Any unknown path goes to the join page. */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

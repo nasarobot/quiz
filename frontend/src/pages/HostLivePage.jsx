@@ -143,7 +143,7 @@ function Lobby({ state, allowed, send }) {
     <section className="grid gap-6 md:grid-cols-2">
       <div className="card bg-base-200">
         <div className="card-body items-center text-center">
-          <p className="text-base-content/70">Join at {window.location.host}/play with code</p>
+          <p className="text-base-content/70">Join at {window.location.host} with code</p>
           <p className="font-mono text-6xl font-bold tracking-[0.2em] my-2">{code}</p>
           <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(joinUrl)}>
             Copy join link

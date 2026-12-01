@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 
 /** Top bar for logged-in pages, with the page itself rendered below (<Outlet />). */
 export default function Layout() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
 
   return (
     <div className="min-h-screen">
@@ -16,9 +16,10 @@ export default function Layout() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-base-content/70 hidden sm:inline">{user?.email}</span>
-          <button className="btn btn-ghost btn-sm" onClick={logout}>
+          {/* /logout clears the session and lands on the join page (see auth/Logout.jsx). */}
+          <Link to="/logout" className="btn btn-ghost btn-sm">
             Log out
-          </button>
+          </Link>
         </div>
       </header>
       <main className="max-w-4xl mx-auto p-4 sm:p-6">

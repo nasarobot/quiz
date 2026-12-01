@@ -299,7 +299,7 @@ function EndedScreen({ state }) {
       </div>
       <Leaderboard entries={state.leaderboard} highlightId={state.you?.public_id} title="Final results" />
       <div className="text-center">
-        <Link to="/play" className="btn btn-primary">
+        <Link to="/" className="btn btn-primary">
           Join another game
         </Link>
       </div>
@@ -322,7 +322,7 @@ function GoneScreen({ terminal, roomCode }) {
       subtitle={text ?? `No game is running with the code ${roomCode}.`}
       spinner={false}
     >
-      <Link to="/play" className="btn btn-primary">
+      <Link to="/" className="btn btn-primary">
         Join a game
       </Link>
     </WaitingScreen>

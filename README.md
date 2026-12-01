@@ -175,7 +175,7 @@ Set `DATABASE_URL` to the session pooler URL and `JWT_SECRET` to at least 32 ran
 docker compose up --build
 ```
 Open http://localhost:3000. Sign up, create a quiz, press **Start session**, and open the
-join link (or `/play` with the room code) in another browser or on a phone.
+join link (or the home page with the room code) in another browser or on a phone.
 
 ### Development mode
 Backend with live code (from the repo root):
